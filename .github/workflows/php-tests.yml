@@ -86,7 +86,8 @@ jobs:
       CACHE_STORE: redis
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      QUEUE_CONNECTION: redis
+      # same as in production: no queue worker is running, queued jobs (e.g. Filament imports) run synchronously
+      QUEUE_CONNECTION: sync
       REVERB_APP_ID: 947194
       REVERB_APP_KEY: 2ofhoauraj89vrhshauc
       REVERB_APP_SECRET: lt98ud8yco2g3imt5b3y
@@ -118,6 +119,13 @@ jobs:
           ./artisan reverb:start --port=8899 &
           ./vendor/bin/pest --ci --log-junit=test-results/pest.xml
           echo "CI tests finished"
+
+      # The tests run as root in the container and Laravel's local disk creates private (0700) directories, e.g.
+      # storage/app/private/livewire-tmp for uploads. The post step of the composer cache runs hashFiles() as the
+      # runner user on the host, which fails on directories it cannot read.
+      - name: Make files written by the tests readable for the runner
+        if: always()
+        run: chmod -R a+rX app/storage
 
       # Upload test results
       - name: Upload test results
