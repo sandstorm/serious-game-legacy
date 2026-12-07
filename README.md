@@ -236,7 +236,10 @@ In this health check, we also check for database and redis health (implemented i
 
 Laravel Pulse and Laravel Horizon have been removed, because we did not use them and they added additional
 long-running processes and admin endpoints. There is no queue worker running, so queued jobs are executed
-synchronously (`QUEUE_CONNECTION=sync`). Server metrics are covered by our external monitoring.
+synchronously: `QUEUE_CONNECTION=sync` is set explicitly in `docker-compose.yml`, `deployment/production/compose.yml`
+and `deployment/staging/app.yaml`. Set it there, because env vars from the container win over the `app/.env.*` files
+(which Laravel loads based on `APP_ENV`). Note that Filament imports (e.g. the player CSV import) are queued jobs -
+with any other queue connection they would never be processed. Server metrics are covered by our external monitoring.
 
 ### Laravel Telescope - Local Development - Deep Insights
 

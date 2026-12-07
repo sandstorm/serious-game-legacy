@@ -20,6 +20,8 @@ spec:
   env:
     SHELL_ENV_DISPLAY: 'staging-serious-game'
     APP_ENV: 'production'
+    # no queue worker is running - this overrides QUEUE_CONNECTION from the app/.env.* files, see README
+    QUEUE_CONNECTION: 'sync'
     APP_DEBUG: true
   extraPodEnvInK8sFormat:
     - name: DB_CONNECTION
