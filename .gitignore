@@ -22,3 +22,10 @@ devenv.local.nix
 
 # source files of the import (provided by the content team), see docs/2025_09_10_Karten_Importieren.md
 import/*.xlsx
+
+# e2e browser tests (Playwright), see docs/2026_12_08_E2E_Tests.md
+/e2e/node_modules
+/e2e/.yarn
+/e2e/.auth
+/e2e/test-results
+/e2e/playwright-report

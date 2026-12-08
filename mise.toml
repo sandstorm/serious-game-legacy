@@ -117,6 +117,19 @@ run = 'open https://serious-game-staging.cloud.sandstorm.de/'
 [tasks.open-production]
 run = 'open https://spiel.legacy-finanzbildung.de/'
 
+######################### E2E browser tests #########################
+
+[tasks.e2e]
+description = "Browser tests (Playwright) against a deployed environment, e.g. mise e2e staging --headed (asks for the admin credentials)"
+# raw: the task asks for the credentials on stdin
+raw = true
+run = 'bash "$MISE_PROJECT_ROOT/.mise/tasks/e2e.sh" "$@"'
+
+[tasks.e2e-report]
+description = "Open the HTML report of the last e2e run"
+dir = "{{config_root}}/e2e"
+run = "yarn playwright show-report"
+
 ######################### Logs #########################
 
 # All logs
