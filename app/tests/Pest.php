@@ -30,6 +30,9 @@ pest()->extend(Tests\TestCase::class)
         // The docker container and the CI set CACHE_STORE=redis, which wins over phpunit.xml (even with force="true",
         // because Laravel reads $_SERVER first). Tests must not share state (e.g. rate limiter counters) via redis.
         config(['cache.default' => 'array']);
+        // Same for QUEUE_CONNECTION=database from the docker container: queued jobs (e.g. Filament imports) must run
+        // directly in the test, there is no queue worker for the test database.
+        config(['queue.default' => 'sync']);
         CardFinder::initializeForTesting();
         KonjunkturphaseFinder::initializeForTesting();
     })

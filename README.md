@@ -234,12 +234,22 @@ In this health check, we also check for database and redis health (implemented i
 
 ### Laravel Pulse / Horizon - REMOVED
 
-Laravel Pulse and Laravel Horizon have been removed, because we did not use them and they added additional
-long-running processes and admin endpoints. There is no queue worker running, so queued jobs are executed
-synchronously: `QUEUE_CONNECTION=sync` is set explicitly in `docker-compose.yml`, `deployment/production/compose.yml`
-and `deployment/staging/app.yaml`. Set it there, because env vars from the container win over the `app/.env.*` files
-(which Laravel loads based on `APP_ENV`). Note that Filament imports (e.g. the player CSV import) are queued jobs -
-with any other queue connection they would never be processed. Server metrics are covered by our external monitoring.
+Laravel Pulse and Laravel Horizon have been removed, because we did not use them and they added admin endpoints
+and a dependency on Redis for the queue. Server metrics are covered by our external monitoring.
+
+### Queue
+
+Queued jobs - e.g. Filament imports (the player CSV import) and Filament's database notifications - are stored in the
+`jobs` table (`QUEUE_CONNECTION=database`) and processed by a plain `php artisan queue:work database` process, which
+caretakerd starts in the laravel container (`deployment/laravel-root/etc/caretakerd.yaml`). It restarts the worker
+once an hour (`--max-time`) and with every deployment.
+
+- `QUEUE_CONNECTION` is set explicitly in `docker-compose.yml`, `deployment/production/compose.yml` and
+  `deployment/staging/app.yaml`, because env vars from the container win over the `app/.env.*` files (which Laravel
+  loads based on `APP_ENV`).
+- The tests (`phpunit.xml`, CI) use `QUEUE_CONNECTION=sync`, so queued jobs run directly in the test.
+- The health check `/up` fails if a job waits for more than 10 minutes, i.e. if the queue worker is not running
+  (`App\Listeners\BasicHealthChecks`).
 
 ### Laravel Telescope - Local Development - Deep Insights
 
