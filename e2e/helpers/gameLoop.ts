@@ -1,24 +1,25 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { PlayerSession } from './player';
+import { skipScenario } from './report';
 
 /**
  * Plays the game by the simplest valid moves: each turn one action that costs a Zeitstein (preferably play a card),
  * then end the turn. The cards are random, so every step checks which buttons are actually available.
  */
 
-const PHASE_OVER = /Die Konjunkturphase ".+" ist zu Ende\./;
+export const PHASE_OVER = /Die Konjunkturphase ".+" ist zu Ende\./;
 
-function isDisabled(button: Locator): Promise<boolean> {
+export function isDisabled(button: Locator): Promise<boolean> {
     // the game marks buttons with a CSS class only, they stay clickable and answer with an error notification
     return button.evaluate((el) => el.classList.contains('button--disabled') || (el as HTMLButtonElement).disabled);
 }
 
-function notification(page: Page): Locator {
+export function notification(page: Page): Locator {
     return page.locator('.notification[role="alertdialog"]');
 }
 
 /** fails with the message of an error notification instead of running into a timeout */
-async function failOnNotification(session: PlayerSession, action: string): Promise<void> {
+export async function failOnNotification(session: PlayerSession, action: string): Promise<void> {
     const n = notification(session.page);
     if (await n.isVisible()) {
         const message = (await n.locator('.notification__body').innerText()).trim();
@@ -27,7 +28,7 @@ async function failOnNotification(session: PlayerSession, action: string): Promi
 }
 
 /** waits until the locator is gone, or an error notification shows up (which is then reported) */
-async function waitUntilDone(session: PlayerSession, gone: Locator, action: string): Promise<void> {
+export async function waitUntilDone(session: PlayerSession, gone: Locator, action: string): Promise<void> {
     await expect
         .poll(
             async () => {
@@ -47,7 +48,7 @@ async function waitUntilDone(session: PlayerSession, gone: Locator, action: stri
  * Livewire then replaces the button in the DOM and Playwright's click retries on a button that is already gone.
  * So: click (again) as long as the button is there, done once it disappeared.
  */
-async function clickUntilGone(button: Locator): Promise<void> {
+export async function clickUntilGone(button: Locator): Promise<void> {
     await expect
         .poll(
             async () => {
@@ -66,7 +67,7 @@ async function clickUntilGone(button: Locator): Promise<void> {
  * They are part of the Livewire response of the action, so once the action is done they are already
  * rendered: check without waiting (an optional modal must not show up as a failed step in the report).
  */
-async function confirmFollowUpModals(page: Page): Promise<void> {
+export async function confirmFollowUpModals(page: Page): Promise<void> {
     const confirm = page
         .getByRole('button', { name: 'Akzeptieren' })
         .or(page.getByRole('button', { name: 'Ich möchte nichts verkaufen' }))
@@ -144,32 +145,46 @@ async function tryMinijob(session: PlayerSession): Promise<boolean> {
     return true;
 }
 
-export async function playTurn(session: PlayerSession): Promise<void> {
-    const { page } = session;
-
-    const itsYourTurn = page.getByRole('alertdialog').filter({ hasText: 'Du bist am Zug!' });
+/** confirms the mandatory "Du bist am Zug!" modal, every turn action is rejected before that */
+export async function startTurn(session: PlayerSession): Promise<void> {
+    const itsYourTurn = session.page.getByRole('alertdialog').filter({ hasText: 'Du bist am Zug!' });
     if (await itsYourTurn.isVisible()) {
         await clickUntilGone(itsYourTurn.getByRole('button', { name: 'Ok' }));
     }
+}
 
+/**
+ * Does one action that costs a Zeitstein: play a card, else skip one, else Minijob.
+ * Returns false if nothing is possible (e.g. no Zeitsteine left).
+ */
+export async function doZeitsteinAction(session: PlayerSession): Promise<boolean> {
+    const didAction = (await tryPlayCard(session)) || (await trySkipCard(session)) || (await tryMinijob(session));
+    if (didAction) {
+        await confirmFollowUpModals(session.page);
+    }
+    return didAction;
+}
+
+export async function endTurn(session: PlayerSession): Promise<void> {
+    const endTurnButton = session.page.getByRole('button', { name: 'Spielzug beenden' });
+    await endTurnButton.click();
+    // the turn passed to the next player, or the Konjunkturphase is over
+    await waitUntilDone(session, endTurnButton, 'Spielzug beenden');
+}
+
+export async function playTurn(session: PlayerSession): Promise<void> {
+    await startTurn(session);
     // Without Zeitsteine left (or when the player has to sit out) the turn may be ended without an action.
     // If no action is possible for another reason, "Spielzug beenden" is rejected and the test fails with the
     // game's own message.
-    const didAction = (await tryPlayCard(session)) || (await trySkipCard(session)) || (await tryMinijob(session));
-    if (didAction) {
-        await confirmFollowUpModals(page);
-    }
-
-    const endTurn = page.getByRole('button', { name: 'Spielzug beenden' });
-    await endTurn.click();
-    // the turn passed to the next player, or the Konjunkturphase is over
-    await waitUntilDone(session, endTurn, 'Spielzug beenden');
+    await doZeitsteinAction(session);
+    await endTurn(session);
 }
 
-type NextStep = { kind: 'turn'; session: PlayerSession } | { kind: 'phaseOver' };
+export type NextStep = { kind: 'turn'; session: PlayerSession } | { kind: 'phaseOver' };
 
 /** waits until one player is on turn (updated via websocket) or the Konjunkturphase is over */
-async function waitForNextStep(players: PlayerSession[]): Promise<NextStep> {
+export async function waitForNextStep(players: PlayerSession[]): Promise<NextStep> {
     let next: NextStep | undefined;
     await expect(async () => {
         for (const session of players) {
@@ -231,41 +246,127 @@ async function grossIncome(page: Page): Promise<number> {
 }
 
 async function saveExpense(page: Page, inputSelector: string, value: number, successText: string): Promise<void> {
-    const input = page.locator(inputSelector);
-    if (await input.isDisabled()) {
-        // already filled in correctly (no change of the salary)
-        return;
-    }
-    await input.fill(value.toFixed(2));
+    await page.locator(inputSelector).fill(value.toFixed(2));
     await page.getByRole('button', { name: 'Änderungen speichern' }).click();
     await expect(page.getByText(successText), `the money sheet did not accept ${value.toFixed(2)}`).toBeVisible();
 }
 
+/** Configuration::MAX_NUMBER_OF_TRIES_PER_INPUT: the 2nd wrong entry is corrected by the game (with a fine) */
+const MAX_NUMBER_OF_TRIES_PER_INPUT = 2;
+
+/**
+ * Error path of the money sheet: a wrong value is rejected; at the last try the game corrects the value itself,
+ * deducts a fine and locks the field (the correct value is submitted now, it cannot be edited anymore).
+ * Each try is judged by its own Livewire response, not by the page, which still shows the previous try's error.
+ */
+async function enterWrongValuesUntilFine(
+    page: Page,
+    inputSelector: string,
+    livewireMethod: string,
+    errorText: string,
+    correct: number,
+): Promise<void> {
+    const input = page.locator(inputSelector);
+    for (let attempt = 1; attempt <= MAX_NUMBER_OF_TRIES_PER_INPUT; attempt++) {
+        await input.fill((correct + 111).toFixed(2));
+        const response = page.waitForResponse(
+            (r) => r.url().includes('/livewire/update') && (r.request().postData() ?? '').includes(livewireMethod),
+        );
+        await page.getByRole('button', { name: 'Änderungen speichern' }).click();
+        const corrected = (await (await response).text()).includes('Wir haben den Wert f');
+
+        await expect(page.getByText(errorText)).toBeVisible();
+        if (corrected) {
+            await expect(page.getByText(/Dir wurden .* abgezogen\. Wir haben den Wert für dich korrigiert\./)).toBeVisible();
+            await expect(input, 'the corrected value is submitted, the field must be locked').toBeDisabled();
+            return;
+        }
+    }
+    throw new Error(`no correction and fine after ${MAX_NUMBER_OF_TRIES_PER_INPUT} wrong values in ${inputSelector}`);
+}
+
+/** clicks a button that calls a Livewire method and waits until its request is done */
+async function clickAndSettle(page: Page, button: Locator, method: string): Promise<void> {
+    const done = page.waitForResponse(
+        (r) => r.url().includes('/livewire/update') && (r.request().postData() ?? '').includes(method),
+    );
+    await button.click();
+    await done;
+}
+
+/**
+ * Whether the game expects an entry in a money sheet field. A field can only be edited while the expected value
+ * differs from the submitted one; the game marks such a tab with "Berechnung erforderlich". This marker is the
+ * game's own state, unlike the input's disabled/readonly attributes which change while Livewire updates the page.
+ */
+async function requiresEntry(page: Page, tabName: RegExp): Promise<boolean> {
+    const tab = page.getByRole('tab', { name: tabName });
+    await expect(tab).toBeVisible();
+    return (await tab.locator('.moneysheet__action-required').count()) > 0;
+}
+
 /** end of a Konjunkturphase for one player: fill in the money sheet correctly and mark as ready */
-export async function completeKonjunkturphase(session: PlayerSession): Promise<void> {
+export async function completeKonjunkturphase(
+    session: PlayerSession,
+    options: { wrongValuesFirst?: boolean } = {},
+): Promise<void> {
     const { page } = session;
     await expect(page.getByText(PHASE_OVER)).toBeVisible();
-    await page.getByRole('button', { name: 'Weiter' }).click();
+    await clickAndSettle(page, page.getByRole('button', { name: 'Weiter' }), 'showExpensesTab');
+    // the taxes tab is rendered (with both tab markers)
+    await expect(page.locator('#steuernUndAbgaben')).toBeVisible();
+
+    const taxesRequired = await requiresEntry(page, /Steuern und Abgaben/);
+    const livingCostsRequired = await requiresEntry(page, /Lebenshaltungskosten/);
+    const gross = await grossIncome(page);
+    let wrongValuesPending = options.wrongValuesFirst === true;
 
     // taxes: 25 % of the gross income
-    await expect(page.getByRole('tab', { name: /Steuern und Abgaben/ })).toBeVisible();
-    const gross = await grossIncome(page);
-    await saveExpense(
-        page,
-        '#steuernUndAbgaben',
-        Math.round(gross * 25) / 100,
-        'Deine Steuern und Abgaben sind erfolgreich eingetragen',
-    );
+    if (taxesRequired) {
+        const taxes = Math.round(gross * 25) / 100;
+        if (wrongValuesPending) {
+            await enterWrongValuesUntilFine(
+                page,
+                '#steuernUndAbgaben',
+                'setSteuernUndAbgaben',
+                'Du hast einen falschen Wert für die Steuern und Abgaben eingegeben.',
+                taxes,
+            );
+            wrongValuesPending = false;
+        } else {
+            await saveExpense(page, '#steuernUndAbgaben', taxes, 'Deine Steuern und Abgaben sind erfolgreich eingetragen');
+        }
+    }
 
     // living costs: x % of the gross income, but at least the minimum (both are shown in the text)
-    await page.getByRole('tab', { name: /Lebenshaltungskosten/ }).click();
-    const description = page.locator('form').filter({ has: page.locator('#lebenshaltungskosten') }).locator('p').first();
-    await expect(description).toBeVisible();
-    const strongs = description.locator('strong');
-    const percent = parseGermanPercent(await strongs.nth(0).innerText());
-    const minimum = parseGermanMoney(await strongs.nth(1).innerText());
-    const livingCosts = Math.max(Math.round(gross * percent) / 100, minimum);
-    await saveExpense(page, '#lebenshaltungskosten', livingCosts, 'Deine Lebenshaltungskosten sind erfolgreich eingetragen');
+    if (livingCostsRequired) {
+        await clickAndSettle(page, page.getByRole('tab', { name: /Lebenshaltungskosten/ }), 'showExpensesTab');
+        const description = page.locator('form').filter({ has: page.locator('#lebenshaltungskosten') }).locator('p').first();
+        await expect(description).toBeVisible();
+        const strongs = description.locator('strong');
+        const percent = parseGermanPercent(await strongs.nth(0).innerText());
+        const minimum = parseGermanMoney(await strongs.nth(1).innerText());
+        const livingCosts = Math.max(Math.round(gross * percent) / 100, minimum);
+        if (wrongValuesPending) {
+            await enterWrongValuesUntilFine(
+                page,
+                '#lebenshaltungskosten',
+                'setLebenshaltungskosten',
+                'Du hast einen falschen Wert für die Lebenshaltungskosten eingegeben.',
+                livingCosts,
+            );
+            wrongValuesPending = false;
+        } else {
+            await saveExpense(page, '#lebenshaltungskosten', livingCosts, 'Deine Lebenshaltungskosten sind erfolgreich eingetragen');
+        }
+    }
+
+    if (wrongValuesPending) {
+        skipScenario(
+            'money sheet wrong values and fine',
+            'the game expects no entry: taxes and living costs are already correct',
+        );
+    }
 
     await page.getByRole('button', { name: 'Weiter', exact: true }).click();
     await failOnNotification(session, 'Money Sheet abschließen');
@@ -285,16 +386,28 @@ export async function completeKonjunkturphase(session: PlayerSession): Promise<v
     await expect(ready).toBeHidden();
 }
 
-/** plays one whole Konjunkturphase and checks that the next one starts for everybody */
-export async function playKonjunkturphase(players: PlayerSession[]): Promise<number> {
-    const turns = await playUntilKonjunkturphaseIsOver(players);
-    for (const session of players) {
-        await completeKonjunkturphase(session);
+/** year end for all players, the next Konjunkturphase has to start for everybody */
+export async function completeKonjunkturphaseForAll(
+    players: PlayerSession[],
+    options: { wrongValuesFirstFor?: PlayerSession } = {},
+): Promise<void> {
+    for (const [index, session] of players.entries()) {
+        await completeKonjunkturphase(session, { wrongValuesFirst: session === options.wrongValuesFirstFor });
+        if (index < players.length - 1) {
+            // the others are not ready yet
+            await expect(session.page.getByText('Warte, bis alle fertig sind')).toBeVisible();
+        }
     }
     for (const { page } of players) {
         await expect(page.getByRole('heading', { name: 'Eine neue Konjunkturphase beginnt.' })).toBeVisible({
             timeout: 30_000,
         });
     }
+}
+
+/** plays one whole Konjunkturphase and checks that the next one starts for everybody */
+export async function playKonjunkturphase(players: PlayerSession[]): Promise<number> {
+    const turns = await playUntilKonjunkturphaseIsOver(players);
+    await completeKonjunkturphaseForAll(players);
     return turns;
 }

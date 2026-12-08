@@ -44,5 +44,12 @@ export default defineConfig({
             testMatch: /\d+-.*\.spec\.ts/,
             dependencies: ['setup'],
         },
+        {
+            // several past bugs only showed in Safari / on small screens: play the player-created game on an iPad
+            name: 'ipad-webkit',
+            testMatch: /03-player-game\.spec\.ts/,
+            dependencies: ['setup', 'e2e'],
+            use: { ...devices['iPad (gen 7) landscape'] },
+        },
     ],
 });
