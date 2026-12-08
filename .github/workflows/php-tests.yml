@@ -86,7 +86,7 @@ jobs:
       CACHE_STORE: redis
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      # same as in production: no queue worker is running, queued jobs (e.g. Filament imports) run synchronously
+      # the tests run queued jobs (e.g. Filament imports) synchronously - there is no queue worker in CI
       QUEUE_CONNECTION: sync
       REVERB_APP_ID: 947194
       REVERB_APP_KEY: 2ofhoauraj89vrhshauc

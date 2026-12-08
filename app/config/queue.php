@@ -13,8 +13,8 @@ return [
     |
     */
 
-    // there is no queue worker running - jobs are executed synchronously
-    'default' => env('QUEUE_CONNECTION', 'sync'),
+    // the queue worker (`queue:work database`) is started by caretakerd, see deployment/laravel-root/etc/caretakerd.yaml
+    'default' => env('QUEUE_CONNECTION', 'database'),
 
     /*
     |--------------------------------------------------------------------------

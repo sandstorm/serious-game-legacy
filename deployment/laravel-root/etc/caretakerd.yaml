@@ -16,3 +16,8 @@ services:
   artisanReverbStart:
     autoRestart: onFailures
     command: [ "php", "/app/artisan", "reverb:start", "--port=8899" ]
+  # processes queued jobs, e.g. Filament imports. --max-time lets the worker exit (with code 0) once an hour, so
+  # memory leaks cannot pile up - "always" makes caretakerd start it again.
+  artisanQueueWork:
+    autoRestart: always
+    command: [ "php", "/app/artisan", "queue:work", "database", "--tries=3", "--max-time=3600" ]

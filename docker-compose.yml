@@ -31,8 +31,8 @@ services:
       CACHE_STORE: redis
       REDIS_HOST: 'redis-cache'
       REDIS_PORT: 6379
-      # no queue worker is running - this overrides QUEUE_CONNECTION from the app/.env.* files, see README
-      QUEUE_CONNECTION: sync
+      # processed by the queue worker started by caretakerd - this overrides QUEUE_CONNECTION from the app/.env.* files, see README
+      QUEUE_CONNECTION: database
 
       REVERB_APP_ID: 947194
       REVERB_APP_KEY: 2ofhoauraj89vrhshauc
