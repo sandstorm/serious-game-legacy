@@ -16,6 +16,8 @@ case "$ENVIRONMENT" in
         ;;
     production)
         E2E_BASE_URL="https://spiel.legacy-finanzbildung.de"
+        # production is also served under a second hostname, see 06-second-hostname.spec.ts
+        export E2E_ALT_BASE_URL="https://legacy-project.sandstorm.dev"
         shift || true
         ;;
     -*|*.ts)
@@ -51,7 +53,7 @@ cd "$MISE_PROJECT_ROOT/e2e"
 trap 'rm -rf "$MISE_PROJECT_ROOT/e2e/.auth"' EXIT
 
 yarn install --immutable
-yarn playwright install chromium
+yarn playwright install chromium webkit
 
 echo -e "${GREEN}Running e2e tests against $E2E_BASE_URL${RESET}"
 yarn playwright test "$@"

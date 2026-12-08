@@ -48,9 +48,22 @@ export async function importPlayers(page: Page, courseUrl: string, csvPath: stri
     await page.getByRole('button', { name: 'Spieler:innen importieren' }).click();
 
     const modal = openModal(page);
+    // the file goes to Livewire's temporary upload endpoint first, report its status if the mapping never shows
+    const uploads: string[] = [];
+    const onResponse = (r: import('@playwright/test').Response) => {
+        if (r.url().includes('/livewire/upload-file')) {
+            uploads.push(`${r.status()} ${r.statusText()}`);
+        }
+    };
+    page.on('response', onResponse);
     await modal.locator('input[type="file"]').setInputFiles(csvPath);
     // the column mapping appears once the file is uploaded (header is auto-mapped)
-    await expect(modal.getByText('Spalten')).toBeVisible();
+    await expect(modal.getByText('Spalten'))
+        .toBeVisible({ timeout: 60_000 })
+        .catch((error: Error) => {
+            throw new Error(`the CSV upload did not finish, Livewire upload responses: ${uploads.join(', ') || 'none'}\n${error.message}`);
+        });
+    page.off('response', onResponse);
     await expect(modal.getByText('SoSciSurvey ID')).toBeVisible();
     await modal.getByRole('button', { name: 'Importieren', exact: true }).click();
     await expect(openModal(page)).toHaveCount(0);
@@ -124,4 +137,24 @@ export async function bulkDeleteMatching(page: Page, listUrl: string, search: st
         deleted += selected;
     }
     throw new Error(`still rows matching ${pattern} in ${listUrl} after 20 rounds of deleting`);
+}
+
+/** text of the newest database notification (bell in the top bar), reloads the page to get fresh ones */
+export async function newestNotificationText(page: Page): Promise<string> {
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Benachrichtigungen öffnen' }).click();
+    const newest = openModal(page).locator('.fi-no-notification').first();
+    await expect(newest).toBeVisible();
+    return (await newest.innerText()).replace(/\s+/g, ' ');
+}
+
+/** polls the bell until the newest notification matches (e.g. a queued import has finished) */
+export async function expectNewestNotification(page: Page, text: RegExp): Promise<void> {
+    await expect
+        .poll(() => newestNotificationText(page), {
+            message: `no notification matching ${text}, is the queue worker running?`,
+            timeout: 120_000,
+            intervals: [2_000, 5_000],
+        })
+        .toMatch(text);
 }
