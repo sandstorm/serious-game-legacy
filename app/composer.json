@@ -13,7 +13,6 @@
     },
     "require": {
         "php": "^8.4",
-        "awcodes/filament-tiptap-editor": "^3.4.22",
         "dutchcodingcompany/filament-developer-logins": "^1.5",
         "filament/filament": "^3.3.53",
         "jeffgreco13/filament-breezy": "^2.4",
