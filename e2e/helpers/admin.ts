@@ -56,7 +56,9 @@ export async function importPlayers(page: Page, courseUrl: string, csvPath: stri
         }
     };
     page.on('response', onResponse);
-    await modal.locator('input[type="file"]').setInputFiles(csvPath);
+    // FilePond replaces the plain file input once it is initialised (after Filament fetched the existing files),
+    // a file set on the plain input before that is silently dropped - so wait for FilePond's own input
+    await modal.locator('input[type="file"].filepond--browser').setInputFiles(csvPath);
     // the column mapping appears once the file is uploaded (header is auto-mapped)
     await expect(modal.getByText('Spalten'))
         .toBeVisible({ timeout: 60_000 })
