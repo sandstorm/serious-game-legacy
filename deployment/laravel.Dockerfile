@@ -3,9 +3,9 @@
 # we follow: https://frankenphp.dev/docs/docker/#how-to-install-more-caddy-modules
 # BUT with pinned versions. the "crane" tool from https://github.com/google/go-containerregistry/blob/main/cmd/crane/README.md is useful
 # for determining the versions, along with the following lines:
-# crane ls dunglas/frankenphp | grep builder | grep 8\.3 | grep 1\.9\.1
+# crane ls dunglas/frankenphp | grep builder | grep 8\.4\.29 | grep 1\.14\.2
 # crane ls caddy | grep builder | grep 2.11.9
-FROM dunglas/frankenphp:1.13.6-builder-php8.4-trixie AS builder
+FROM dunglas/frankenphp:1.14.2-builder-php8.4.29-trixie AS builder
 # Copy xcaddy in the builder image
 # WHY: We want to build our own Caddy with specific plugins. We use xcaddy to do that.
 COPY --from=caddy:2.11.9-builder /usr/bin/xcaddy /usr/bin/xcaddy
@@ -33,10 +33,11 @@ RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked \
 
 ################# HERE THE FRANKENPHP BUILD STOPS, and custom logic starts ##################################
 
-FROM dunglas/frankenphp:1.13.6-php8.4-trixie AS php-base
+FROM dunglas/frankenphp:1.14.2-php8.4.29-trixie AS php-base
 
-# WHY: the frankenphp tags are rebuilt nightly with the latest PHP patch release. Fail the build
-# if the pulled image still ships a PHP version without the fix for the December 2026 security release.
+# WHY: we pin the exact PHP patch version in the tag: a tag with only "php8.4" is rebuilt with new PHP
+# releases only while that FrankenPHP version is the latest, and then silently stays on an old PHP.
+# Keep this check as a safety net for the December 2026 security release when bumping the tag.
 RUN php -r 'if (version_compare(PHP_VERSION, "8.4.29", "<")) { fwrite(STDERR, "PHP " . PHP_VERSION . " is vulnerable, need >= 8.4.29\n"); exit(1); }'
 
 # Replace the official binary by the one contained your custom modules
