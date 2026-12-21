@@ -36,8 +36,8 @@ RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked \
 FROM dunglas/frankenphp:1.13.6-php8.4-trixie AS php-base
 
 # WHY: the frankenphp tags are rebuilt nightly with the latest PHP patch release. Fail the build
-# if the pulled image still ships a PHP version without the fix for the November 2026 security release.
-RUN php -r 'if (version_compare(PHP_VERSION, "8.4.28", "<")) { fwrite(STDERR, "PHP " . PHP_VERSION . " is vulnerable, need >= 8.4.28\n"); exit(1); }'
+# if the pulled image still ships a PHP version without the fix for the December 2026 security release.
+RUN php -r 'if (version_compare(PHP_VERSION, "8.4.29", "<")) { fwrite(STDERR, "PHP " . PHP_VERSION . " is vulnerable, need >= 8.4.29\n"); exit(1); }'
 
 # Replace the official binary by the one contained your custom modules
 COPY --from=builder /usr/local/bin/frankenphp /usr/local/bin/frankenphp
