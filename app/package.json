@@ -7,7 +7,7 @@
         "dev": "vite build -w"
     },
     "devDependencies": {
-        "axios": "^1.18.0",
+        "axios": "^1.22.0",
         "laravel-echo": "^2.0.2",
         "laravel-vite-plugin": "^2.0",
         "pusher-js": "^8.4.0",
